@@ -1,5 +1,5 @@
 // ============================================================================
-// Haven PMS Training Desktop Host (src/Haven.cs) — Version 0.3.0
+// Haven PMS Training Desktop Host (src/Haven.cs) — Version 1.0.0
 // ============================================================================
 // Lightweight .NET Framework 4.8 WinForms shell wrapping Microsoft Edge
 // WebView2 to run the offline HTML/JS PMS simulator as a native Windows app.
@@ -21,7 +21,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly:System.Reflection.AssemblyVersion("0.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
 [assembly:System.Reflection.AssemblyProduct("Haven PMS Training")]
 
 class Haven : Form {

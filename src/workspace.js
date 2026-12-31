@@ -28,10 +28,17 @@ const sections = {
   },
   Inventory: {
     Availability: ['House Status', 'Property Availability'],
-    'Room Management': ['Housekeeping Board', 'Floor Plan', 'Out of Order'],
+    'Room Management': [
+      'Housekeeping Board',
+      'Floor Plan',
+      'Task Sheets',
+      'Discrepancies',
+      'Out of Order',
+      'Out of Service',
+    ],
   },
   Financials: {
-    Cashiering: ['Billing', 'Folio History', 'Transaction Research'],
+    Cashiering: ['Billing', 'Cashier Closure', 'Accounts Receivable', 'Folio History', 'Transaction Research'],
     'End of Day': ['Manage End of Day'],
   },
   Channel: { '': ['Channel Inventory', 'Channel Sell Limits'] },
@@ -56,8 +63,13 @@ const routes = {
   Traces: ['Traces'],
   'Property Availability': ['Property Availability'],
   'Housekeeping Board': ['Rooms Management'],
+  'Task Sheets': ['Task Sheets'],
+  Discrepancies: ['Discrepancies'],
   'Out of Order': ['Rooms Management', 'Out of order'],
+  'Out of Service': ['Rooms Management', 'Out of service'],
   Billing: ['Cashiering'],
+  'Cashier Closure': ['Cashier Closure'],
+  'Accounts Receivable': ['Accounts Receivable'],
   'Folio History': ['Cashiering', 'Closed folios'],
   'Transaction Research': ['Transaction Research'],
   'Manage End of Day': ['Financials'],
@@ -465,9 +477,11 @@ function workList() {
       ? arr()
       : h.stays.filter((r) => H.active(r) && (page !== 'Wake Up Calls' || r.state === 'In house'));
   $('#panel').innerHTML =
-    '<div class="tools"><strong>' +
+    '<div class="tools between"><strong>' +
     list.length +
-    ' reservations</strong></div>' +
+    ' reservations</strong>' +
+    (page === 'Room Assignment' ? btn('auto-assign', 'Auto-Assign Ready Rooms', 'primary') : '') +
+    '</div>' +
     table(
       ['Guest', 'Confirmation', 'Room', 'Status', 'Pending messages', 'Wake-up call', 'Action'],
       list
@@ -663,6 +677,8 @@ function reports() {
     'Housekeeping',
     'Cashier journal',
     'Guest ledger',
+    'Trial balance',
+    'AR aging',
     'No shows',
     'Cancellations',
   ];
@@ -675,11 +691,53 @@ function reports() {
       : '<select aria-label="Report" id="report">' + options(reportNames, name) + '</select>') +
     '<small>' +
     date(h.today) +
-    '</small></div>' +
+    '</small></div><div class="row">' +
+    btn('export-csv', 'Export CSV', '', name) +
     btn('print', 'Print report', 'primary') +
-    '</div>';
+    '</div></div>';
   let result;
-  if (name === 'Cashier journal') {
+  if (name === 'Trial balance') {
+    const todayLines = h.stays.flatMap((r) => r.lines).filter((l) => l.day === h.today);
+    const buckets = {};
+    for (const l of todayLines) {
+      const cat = l.kind === 'directBill'
+        ? 'Direct Bill (AR)'
+        : l.kind === 'adjustment'
+          ? 'Adjustments / Rebates'
+          : l.amount < 0
+            ? 'Payments & Deposits'
+            : l.label;
+      buckets[cat] = (buckets[cat] || 0) + l.amount;
+    }
+    const entries = Object.entries(buckets);
+    result =
+      table(
+        ['Category', 'Net amount today'],
+        entries.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${money(v)}</td></tr>`).join(''),
+      ) +
+      '<div class="foot between"><b>' +
+      todayLines.length +
+      ' posting(s) today</b><b>Total · ' +
+      money(entries.reduce((t, [, v]) => t + v, 0)) +
+      '</b></div>';
+  } else if (name === 'AR aging') {
+    const list = h.ar || [];
+    result =
+      table(
+        ['Invoice', 'Date', 'Account', 'Guest', 'Amount', 'Paid', 'Balance', 'Status'],
+        list
+          .map(
+            (inv) =>
+              `<tr><td>AR-${inv.key}</td><td>${date(inv.day)}</td><td>${esc(inv.payeeName)}</td><td>${esc(inv.guestName)}</td><td>${money(inv.amount)}</td><td>${money(inv.paid)}</td><td>${money(inv.amount - inv.paid)}</td><td>${inv.status}</td></tr>`,
+          )
+          .join(''),
+      ) +
+      '<div class="foot between"><b>' +
+      list.length +
+      ' invoice(s)</b><b>Outstanding · ' +
+      money(list.reduce((t, inv) => t + (inv.amount - inv.paid), 0)) +
+      '</b></div>';
+  } else if (name === 'Cashier journal') {
     const lines = h.stays
       .flatMap((r) => r.lines.map((l) => ({ ...l, id: r.id, name: r.name })))
       .sort((a, b) => b.day - a.day);
@@ -753,6 +811,18 @@ function workspace() {
     case 'House Status':
       houseStatus();
       break;
+    case 'Task Sheets':
+      taskSheets();
+      break;
+    case 'Discrepancies':
+      discrepancies();
+      break;
+    case 'Cashier Closure':
+      cashierClosure();
+      break;
+    case 'Accounts Receivable':
+      accountsReceivable();
+      break;
     case 'Traces':
       tracesWorkspace();
       break;
@@ -795,6 +865,11 @@ function guestActions(r) {
     btn('guest-view', 'Profile', '', r.guest) +
     b('copy', 'Copy reservation') +
     (H.active(r) ? b('routing', 'Routing Instructions (' + r.routing.length + ')') : '') +
+    (H.active(r) ? b('room-routing', 'Cross-Room Routing') : '') +
+    (H.active(r) ? b('fixed', 'Fixed Charges (' + (r.fixedCharges?.length || 0) + ')') : '') +
+    (H.active(r) ? b('upgrade', 'Room Upgrade') : '') +
+    (H.active(r) && r.room ? b('share', 'Add Room Share') : '') +
+    (H.active(r) ? b('auth', 'Card Pre-Auth') : '') +
     (H.active(r) ? b('alerts', 'Alerts (' + r.alerts.length + ')') : '') +
     (H.active(r) ? b('traces', 'Traces (' + r.traces.filter((t) => !t.resolved).length + ')') : '') +
     (r.state === 'In house' && r.arrive === h.today && r.depart > h.today
@@ -830,6 +905,52 @@ async function extraAction(a, id, r) {
   switch (a) {
     case 'routing':
       return routingList(r);
+    case 'upgrade':
+      return upgradeModal(r);
+    case 'share':
+      return shareModal(r);
+    case 'fixed':
+      return fixedChargesModal(r);
+    case 'fixed-delete': {
+      const [stayId, key] = id.split('-').map(Number);
+      await persist(H.apply(h, 'removeFixedCharge', { id: stayId, key }));
+      render();
+      return fixedChargesModal(H.find(h, stayId));
+    }
+    case 'auth':
+      return authCardModal(r);
+    case 'room-routing':
+      return roomRoutingModal(r);
+    case 'clear-room-routing':
+      await persist(H.apply(h, 'clearRoomRouting', { id: r.id }));
+      render();
+      return roomRoutingModal(H.find(h, r.id));
+    case 'split-charge':
+      return splitChargeModal(r);
+    case 'direct-bill':
+      return directBillModal(r);
+    case 'auto-assign':
+      await persist(H.apply(h, 'autoAssign'));
+      render();
+      return toast(h.log[0].message);
+    case 'task-new':
+      return taskForm();
+    case 'task-done': {
+      const [key, nextStatus] = id.split('-');
+      await persist(H.apply(h, 'completeTask', { key: Number(key), status: nextStatus }));
+      render();
+      return toast(h.log[0].message);
+    }
+    case 'disc-set': {
+      const [room, disc] = id.split('-');
+      await persist(H.apply(h, 'setDiscrepancy', { room, discrepancy: disc }));
+      render();
+      return toast(h.log[0].message);
+    }
+    case 'ar-pay':
+      return arPaymentModal(id);
+    case 'export-csv':
+      return exportReportCsv(id);
     case 'alerts':
       return alertsModal(r);
     case 'alert-delete': {

@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
-  Haven PMS Training Edition 0.3.0 — Application Shell (src/index.html)
+  Haven PMS Training Edition 1.0.0 — Application Shell (src/index.html)
   Hosted offline inside WebView2 via virtual origin https://haven.example.
   Strict Content-Security-Policy blocks external requests, plugins, and form posts.
-  Script load order matters: engine → visual → workspace → inventory → app.
+  Script load order matters: engine → visual → workspace → inventory → operations → app.
 -->
 <html lang="en">
   <head>
@@ -19,6 +19,7 @@
     <script src="visual.js" defer></script>
     <script src="workspace.js" defer></script>
     <script src="inventory.js" defer></script>
+    <script src="operations.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>

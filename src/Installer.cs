@@ -1,8 +1,8 @@
 // ============================================================================
-// Haven PMS Training Standalone Installer (src/Installer.cs) — Version 0.3.0
+// Haven PMS Training Standalone Installer (src/Installer.cs) — Version 1.0.0
 // ============================================================================
 // Self-contained per-user Windows x64 installer (no Windows Installer service
-// or administrator privileges required). Embeds dist\HavenPMS-0.3.0-Portable.zip
+// or administrator privileges required). Embeds dist\HavenPMS-1.0.0-Portable.zip
 // as the managed resource `HavenPayload.zip`.
 //
 // Supported command-line flags (case-insensitive):
@@ -24,12 +24,12 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Haven PMS Training Setup")]
 [assembly: AssemblyProduct("Haven PMS Training Setup")]
-[assembly: AssemblyVersion("0.3.0.0")]
-[assembly: AssemblyFileVersion("0.3.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 static class InstallerApp {
     const string AppName = "Haven PMS Training";
-    const string AppVersion = "0.3.0";
+    const string AppVersion = "1.0.0";
     const string Publisher = "Haven Training";
     const string AboutUrl = "https://github.com/focusa2z/haven-pms-training";
     const string PayloadResource = "HavenPayload.zip";

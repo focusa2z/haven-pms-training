@@ -1,6 +1,6 @@
 'use strict';
 // ============================================================================
-// Haven PMS Training Engine (src/engine.js) — Version 0.3.0
+// Haven PMS Training Engine (src/engine.js) — Version 1.0.0 (Complete Edition)
 // ============================================================================
 // Core pure-logic simulation module shared by the desktop WebView2 UI and the
 // Node.js automated test suite.
@@ -12,9 +12,9 @@
 // 2. Integer UTC business days: All dates are integer days since Unix epoch
 //    (UTC midnight = 86,400,000 ms) to prevent timezone or DST drift.
 // 3. Integer euro cents: All monetary amounts are whole euro cents (100 = €1.00)
-//    so ledger balances, tax splits, and routing percentages stay exact.
+//    so ledger balances, tax splits, charge splits, and routing stay exact.
 // 4. Schema evolution: upgrade(h) is strictly idempotent so older saved trainee
-//    profiles automatically gain new 0.3.0 fields without losing progress.
+//    profiles automatically gain new 0.3.0 and 1.0.0 fields without data loss.
 // ============================================================================
 const Hotel = (() => {
   // --------------------------------------------------------------------------
@@ -34,7 +34,7 @@ const Hotel = (() => {
 
   // Simulated settlement tenders, housekeeping statuses, and profile classifications.
   const methods = ['Training card', 'Cash'];
-  const conditions = ['Clean', 'Inspected', 'Dirty', 'Out of order'];
+  const conditions = ['Clean', 'Inspected', 'Dirty', 'Out of order', 'Out of service'];
   const profileKinds = ['Guest', 'Company', 'Travel Agent'];
 
   // Reservation alerts, departmental traces, and cashier adjustment reason codes.
@@ -48,6 +48,12 @@ const Hotel = (() => {
     'Manager courtesy',
   ];
 
+  // v1.0.0: Room features, housekeeping attendants, discrepancy states, fixed charges.
+  const roomFeatures = ['High Floor', 'Balcony', 'Connecting', 'Accessible', 'Quiet'];
+  const attendants = ['Maria Lopez', 'Carlos Ruiz', 'Sofia Navarro', 'Elena Vega'];
+  const discrepancyStates = ['None', 'Skip', 'Sleep'];
+  const fixedChargeCodes = ['Extra bed', 'Baby cot', 'Pet fee', 'Resort fee', 'Late checkout'];
+
   // Rate plans multiply the room type's base BAR rate.
   const plans = { BAR: 1, CORP: 0.9, ADV: 0.85 };
   // Nightly add-on packages in euro cents per room per night.
@@ -60,6 +66,7 @@ const Hotel = (() => {
     'Breakfast package',
     'Parking package',
     ...chargeCodes,
+    ...fixedChargeCodes.map((f) => 'Fixed · ' + f),
   ];
   // Simulated billing windows (Window 1 = guest primary, 2–8 = split/payee folios).
   const windows = Array.from({ length: 8 }, (_, i) => i + 1);
@@ -67,13 +74,25 @@ const Hotel = (() => {
   const channels = ['Website', 'Travel agent'];
 
   // --------------------------------------------------------------------------
-  // Pure date, pricing, balance, and lookup helpers
+  // Pure date, pricing, feature, balance, and lookup helpers
   // --------------------------------------------------------------------------
   const active = (r) => r.state === 'Booked' || r.state === 'In house';
   const date = (d) => new Date(d * day).toISOString().slice(0, 10);
   const number = (s) => Date.parse(s + 'T00:00:00Z') / day;
   const price = (type, code) => Math.round(types[type] * plans[code]);
   const estimate = (r) => (r.rate + (packages[r.extra] || 0)) * (r.depart - r.arrive);
+
+  // Deterministically assigns room features based on room number (floor/position).
+  function defaultFeatures(n) {
+    const num = Number(n);
+    const out = [];
+    if (num >= 300) out.push('High Floor');
+    if (num % 2 === 0 && num >= 202) out.push('Balcony');
+    if ([1, 2].includes(num % 10)) out.push('Connecting');
+    if (['101', '201'].includes(String(n))) out.push('Accessible');
+    if ([7, 8].includes(num % 10)) out.push('Quiet');
+    return out;
+  }
 
   // Sums folio lines for a single window (1–8), or across all windows when w is omitted.
   const balance = (r, w) =>
@@ -89,12 +108,35 @@ const Hotel = (() => {
     (rule.entire || (d >= rule.begin && d <= rule.end)) && rule.days.includes(new Date(d * day).getUTCDay());
 
   // --------------------------------------------------------------------------
-  // Billing & routing engine
+  // Billing, cross-room routing, and window-routing engine
   // --------------------------------------------------------------------------
-  // Posts a positive charge line into a reservation folio, automatically
-  // applying any matching window-1 routing instruction (percent or cumulative
-  // amount cap). Splits preserve the exact original cent total.
-  function postCharge(r, line) {
+  // Posts a positive charge line into a reservation folio.
+  // Evaluation order:
+  //   1. Cross-room routing (forwards qualifying Window 1 charge to another
+  //      in-house reservation's Window 1 when `h` is supplied).
+  //   2. Intra-reservation routing (splits qualifying Window 1 charge to W2–W8).
+  // Splits preserve the exact original cent total.
+  function postCharge(r, line, h) {
+    if (
+      h &&
+      r.roomRouting &&
+      (line.window || 1) === 1 &&
+      line.amount > 0 &&
+      !line.kind &&
+      !line.rule &&
+      r.roomRouting.codes.includes(line.label)
+    ) {
+      const target = find(h, r.roomRouting.targetStayId);
+      if (target && target.state === 'In house') {
+        postCharge(
+          target,
+          { ...line, label: line.label + ' (Rm ' + (r.room || r.id) + ')', window: 1 },
+          null,
+        );
+        return;
+      }
+    }
+
     const rule = (r.routing || []).find((x) => x.codes.includes(line.label) && matchesDay(x, line.day));
     if (!rule || (line.window || 1) !== 1 || line.amount <= 0 || line.kind || line.rule) {
       r.lines.push(line);
@@ -114,8 +156,6 @@ const Hotel = (() => {
   }
 
   // Creates, edits, or deletes a routing instruction on an active reservation.
-  // Rejects overlapping rules on the same code/day, competing payees on a
-  // window, and refresh operations that would strand prior payments as credit.
   function changeRouting(h, r, p, remove) {
     const index = r.routing.findIndex((rule) => rule.key === +p.key);
     requireThat(!p.key || index >= 0, 'Routing instruction no longer exists.');
@@ -213,7 +253,7 @@ const Hotel = (() => {
           matchesDay(rule, l.day),
       );
       r.lines = r.lines.filter((l) => !pending.includes(l));
-      for (const line of pending) postCharge(r, line);
+      for (const line of pending) postCharge(r, line, null);
       r.lines.sort((a, b) => a.day - b.day);
       requireThat(
         balance(r, 1) >= Math.min(0, before),
@@ -223,24 +263,48 @@ const Hotel = (() => {
     return 'Routing ' + key + ' saved · window ' + target;
   }
 
-  // Posts one night of tax-inclusive accommodation (10% included VAT) plus any package.
-  function night(r, d) {
+  // Posts one night of tax-inclusive accommodation (10% included VAT), package,
+  // and any active Daily or unposted Once fixed charges.
+  function night(r, d, h) {
     const net = Math.round((r.rate * 10) / 11);
-    postCharge(r, { day: d, label: 'Accommodation', amount: net });
-    postCharge(r, { day: d, label: 'Training tax · 10%', amount: r.rate - net });
-    if (packages[r.extra]) postCharge(r, { day: d, label: r.extra + ' package', amount: packages[r.extra] });
+    postCharge(r, { day: d, label: 'Accommodation', amount: net }, h);
+    postCharge(r, { day: d, label: 'Training tax · 10%', amount: r.rate - net }, h);
+    if (packages[r.extra]) {
+      postCharge(r, { day: d, label: r.extra + ' package', amount: packages[r.extra] }, h);
+    }
+    for (const fc of r.fixedCharges || []) {
+      if (fc.frequency === 'Daily' || !fc.postedDays.length) {
+        postCharge(r, { day: d, label: 'Fixed · ' + fc.label, amount: fc.amount }, h);
+        fc.postedDays.push(d);
+      }
+    }
   }
 
   // --------------------------------------------------------------------------
-  // Inventory, room availability, and block helpers
+  // Inventory, room availability, room shares, and block helpers
   // --------------------------------------------------------------------------
   // Counts active reservations picked up against a group block.
   const pickup = (h, block, ignore) =>
     h.stays.filter((r) => r.block === block.key && active(r) && r.id !== ignore).length;
 
+  // Counts physical room units consumed by `stays` on business day `d`.
+  // Reservations sharing the same non-zero `shareGroup` count as ONE room.
+  function occupiedRoomsOnDay(stays, d) {
+    const seenShares = new Set();
+    let total = 0;
+    for (const r of stays) {
+      if (!(r.arrive <= d && d < r.depart)) continue;
+      if (r.shareGroup) {
+        if (seenShares.has(r.shareGroup)) continue;
+        seenShares.add(r.shareGroup);
+      }
+      total++;
+    }
+    return total;
+  }
+
   // Calculates minimum remaining sellable rooms of `type` across every night in [a, b).
-  // Accounts for physical out-of-order rooms, active stays, active group blocks,
-  // and optional nightly channel sell limits.
+  // Note: 'Out of service' rooms remain sellable in capacity; only 'Out of order' is deducted.
   const roomCount = (h, type, a, b, id, channel) => {
     const capacity = Object.values(h.rooms).filter(
       (q) => q.type === type && q.status !== 'Out of order',
@@ -248,14 +312,16 @@ const Hotel = (() => {
     const stays = h.stays.filter((r) => active(r) && r.type === type && r.id !== id);
     let remaining = capacity;
     for (let d = a; d < b; d++) {
-      const occupied = stays.filter((r) => r.arrive <= d && d < r.depart);
+      const occupiedCount = occupiedRoomsOnDay(stays, d);
       const held = h.blocks
         .filter((block) => !block.released && block.type === type && block.arrive <= d && d < block.depart)
         .reduce((sum, block) => sum + block.rooms - pickup(h, block, id), 0);
-      remaining = Math.min(remaining, capacity - occupied.length - held);
+      remaining = Math.min(remaining, capacity - occupiedCount - held);
       const limit = h.limits[channel]?.[type]?.[d];
-      if (limit !== undefined)
-        remaining = Math.min(remaining, limit - occupied.filter((r) => r.source === channel).length);
+      if (limit !== undefined) {
+        const channelStays = stays.filter((r) => r.source === channel);
+        remaining = Math.min(remaining, limit - occupiedRoomsOnDay(channelStays, d));
+      }
     }
     return remaining;
   };
@@ -263,18 +329,35 @@ const Hotel = (() => {
   const find = (h, id) => h.stays.find((r) => r.id === Number(id));
   const live = (h, n) => h.stays.find((r) => r.room === n && r.state === 'In house');
 
-  // Checks if room `n` matches the stay's type, is in service, and has no overlapping booking.
+  // Checks if room `n` matches the stay's type, is not Out of order, and has no
+  // conflicting booking (sharers with the same non-zero shareGroup may overlap).
   const available = (h, r, n) =>
     h.rooms[n] &&
     h.rooms[n].type === r.type &&
     h.rooms[n].status !== 'Out of order' &&
     !h.stays.some(
-      (o) => o.id !== r.id && active(o) && o.room === n && r.arrive < o.depart && r.depart > o.arrive,
+      (o) =>
+        o.id !== r.id &&
+        active(o) &&
+        o.room === n &&
+        r.arrive < o.depart &&
+        r.depart > o.arrive &&
+        !(r.shareGroup && o.shareGroup === r.shareGroup),
     );
 
-  // Ready for check-in / room move: available, vacant, and Clean or Inspected.
+  // Ready for check-in / room move: available, Clean or Inspected, and either
+  // vacant or occupied solely by a member of the same shareGroup.
   const ready = (h, r, n) =>
-    available(h, r, n) && ['Clean', 'Inspected'].includes(h.rooms[n].status) && !live(h, n);
+    available(h, r, n) &&
+    ['Clean', 'Inspected'].includes(h.rooms[n].status) &&
+    !h.stays.some(
+      (o) =>
+        o.id !== r.id &&
+        o.room === n &&
+        o.state === 'In house' &&
+        !(r.shareGroup && o.shareGroup === r.shareGroup),
+    );
+
   const free = (h, type, a, b, id) => roomCount(h, type, a, b, id) > 0;
 
   // --------------------------------------------------------------------------
@@ -302,19 +385,26 @@ const Hotel = (() => {
     return Object.assign(guest, { name, email, phone, country, preferences, vip, kind });
   }
 
-  // Ensures any hotel object saved by an earlier release has all 0.3.0 properties.
+  // Ensures any hotel object saved by an earlier release has all v1.0.0 properties.
   // Calling upgrade(h) multiple times yields an identical object (idempotent).
   function upgrade(h) {
     h.blocks ??= [];
     h.limits ??= {};
     h.guests ??= [];
     h.nextGuest ??= 10001;
+    h.tasks ??= [];
+    h.nextTask ??= 1;
+    h.ar ??= [];
+    h.nextAr ??= 1001;
+    h.cashier ??= { open: true, shift: 1, openedDay: h.today, float: 50000, closures: [] };
     for (const g of h.guests) {
       g.kind ??= 'Guest';
     }
-    for (const q of Object.values(h.rooms || {})) {
+    for (const [n, q] of Object.entries(h.rooms || {})) {
       q.oooReason ??= '';
       q.oooReturn ??= null;
+      q.features ??= defaultFeatures(n);
+      q.discrepancy ??= 'None';
     }
     for (const r of h.stays) {
       if (!r.guest) r.guest = addGuest(h, r).key;
@@ -326,6 +416,11 @@ const Hotel = (() => {
       r.traces ??= [];
       r.nextAlert ??= 1;
       r.nextTrace ??= 1;
+      r.fixedCharges ??= [];
+      r.nextFixed ??= 1;
+      r.roomRouting ??= null;
+      r.shareGroup ??= 0;
+      r.authAmount ??= 0;
       r.rateCode ??= 'BAR';
       r.extra ??= 'None';
       r.source ??= 'Direct';
@@ -340,7 +435,6 @@ const Hotel = (() => {
   // --------------------------------------------------------------------------
   function seed() {
     const h = { today: start, next: 740281, rooms: {}, stays: [], log: [] };
-    // Create 4 floors × 8 rooms = 32 rooms with realistic starting housekeeping states.
     for (let f = 1; f <= 4; f++)
       for (let i = 1; i <= 8; i++) {
         const n = f * 100 + i;
@@ -373,8 +467,7 @@ const Hotel = (() => {
         method: a < 0 ? methods[0] : '',
         lines: [],
       };
-      // Pre-post room and tax charges for nights already stayed by in-house guests.
-      for (let d = a; d < 0; d++) night(r, start + d);
+      for (let d = a; d < 0; d++) night(r, start + d, null);
       h.stays.push(r);
     }
     // 10 arrivals due today (740281–740290)
@@ -441,10 +534,10 @@ const Hotel = (() => {
         );
         const days = p.days ?? [0, 1, 2, 3, 4, 5, 6];
         let changed = 0;
-        for (let night = p.day; night <= end; night++) {
-          if (!days.includes(new Date(night * day).getUTCDay())) continue;
-          if (p.limit === '') delete limits[night];
-          else limits[night] = p.limit;
+        for (let nightDay = p.day; nightDay <= end; nightDay++) {
+          if (!days.includes(new Date(nightDay * day).getUTCDay())) continue;
+          if (p.limit === '') delete limits[nightDay];
+          else limits[nightDay] = p.limit;
           changed++;
         }
         requireThat(changed, 'Select at least one weekday within the date range.');
@@ -585,6 +678,11 @@ const Hotel = (() => {
           traces: r.traces || [],
           nextAlert: r.nextAlert || 1,
           nextTrace: r.nextTrace || 1,
+          fixedCharges: r.fixedCharges || [],
+          nextFixed: r.nextFixed || 1,
+          roomRouting: r.roomRouting ?? null,
+          shareGroup: r.shareGroup || 0,
+          authAmount: r.authAmount || 0,
           arrive,
           depart,
           type,
@@ -605,6 +703,153 @@ const Hotel = (() => {
           r.room = '';
         }
         message = 'Reservation saved · ' + r.id;
+        break;
+      }
+
+      // v1.0.0: Add a sharing reservation into the same physical room.
+      // Sharers share the same `shareGroup` so roomCount() counts them as 1 room.
+      case 'addShare': {
+        requireThat(r && active(r) && r.room, 'Assign a room before adding a room share.');
+        const name = String(p.name || '').trim();
+        requireThat(name.length >= 2 && name.length <= 70, 'Enter a sharing guest name (2–70 chars).');
+        const arrive = Number(p.arrive ?? Math.max(d, r.arrive));
+        const depart = Number(p.depart ?? r.depart);
+        requireThat(
+          Number.isInteger(arrive) &&
+            Number.isInteger(depart) &&
+            arrive >= d &&
+            arrive >= r.arrive &&
+            arrive < r.depart &&
+            depart > arrive &&
+            depart <= r.depart,
+          'Share dates must fall within the primary stay.',
+        );
+        const adults = Number(p.adults ?? 1);
+        const rate = Number(p.rate ?? 0);
+        requireThat([1, 2].includes(adults), 'Adults must be 1 or 2.');
+        requireThat(
+          Number.isInteger(rate) && rate >= 0 && rate <= 1000000,
+          'Share rate must be between €0 and €10,000.',
+        );
+        const group = r.shareGroup || r.id;
+        r.shareGroup = group;
+        const guest = addGuest(h, { name });
+        const sharer = {
+          id: h.next++,
+          name: guest.name,
+          guest: guest.key,
+          room: r.room,
+          type: r.type,
+          shareGroup: group,
+          arrive,
+          depart,
+          eta: r.eta,
+          rate,
+          rateCode: r.rateCode,
+          market: r.market,
+          source: r.source,
+          extra: 'None',
+          adults,
+          children: 0,
+          notes: 'Sharing Room ' + r.room + ' with #' + r.id,
+          state: r.state === 'In house' && p.checkinNow && arrive === d ? 'In house' : 'Booked',
+          queue: false,
+          method: r.method || '',
+          lines: [],
+          messages: [],
+          routing: [],
+          nextRule: 1,
+          payees: {},
+          alerts: [],
+          traces: [],
+          nextAlert: 1,
+          nextTrace: 1,
+          fixedCharges: [],
+          nextFixed: 1,
+          roomRouting: null,
+          authAmount: 0,
+        };
+        h.stays.push(sharer);
+        message = 'Room share added · Room ' + r.room + ' · #' + sharer.id;
+        break;
+      }
+
+      // v1.0.0: Cross-type room upgrade (or category move) with optional rate protection.
+      case 'upgrade': {
+        requireThat(r && active(r), 'Select an active reservation.');
+        requireThat(!r.locked, 'Release Do Not Move before upgrading.');
+        requireThat(h.rooms[n] && n !== r.room, 'Choose a different target room.');
+        requireThat(h.rooms[n].status !== 'Out of order', 'Cannot upgrade to an Out of order room.');
+        const targetType = h.rooms[n].type;
+        const checkStay = { ...r, type: targetType, arrive: r.state === 'In house' ? d : r.arrive };
+        requireThat(
+          r.state === 'In house' ? ready(h, checkStay, n) : available(h, checkStay, n),
+          'Target room is not ready or available for this stay.',
+        );
+        if (r.state === 'In house' && r.room) h.rooms[r.room].status = 'Dirty';
+        r.type = targetType;
+        r.room = n;
+        if (!p.keepRate) r.rate = price(targetType, r.rateCode);
+        message = 'Upgraded to ' + targetType + ' · Room ' + n + (p.keepRate ? ' (rate kept)' : '');
+        break;
+      }
+
+      // v1.0.0: Batch auto-assign ready rooms to unassigned arrivals due today.
+      case 'autoAssign': {
+        const waiting = h.stays.filter((s) => s.state === 'Booked' && s.arrive === d && !s.room);
+        let assigned = 0;
+        for (const s of waiting) {
+          const candidates = Object.keys(h.rooms)
+            .filter((num) => ready(h, s, num))
+            .sort((a, b) => Number(h.rooms[b].status === 'Inspected') - Number(h.rooms[a].status === 'Inspected'));
+          if (candidates.length) {
+            s.room = candidates[0];
+            assigned++;
+          }
+        }
+        requireThat(assigned > 0, 'No unassigned arrivals could be matched to a ready room.');
+        message = 'Auto-assigned ' + assigned + ' arrival(s)';
+        break;
+      }
+
+      // v1.0.0: Fixed charges (Daily or Once) posted automatically during Night Audit.
+      case 'addFixedCharge': {
+        requireThat(r && active(r), 'Select an active stay.');
+        requireThat(fixedChargeCodes.includes(p.label), 'Select a valid fixed charge.');
+        requireThat(
+          Number.isInteger(p.amount) && p.amount > 0 && p.amount <= 1000000,
+          'Enter a valid positive amount up to €10,000.',
+        );
+        requireThat(['Daily', 'Once'].includes(p.frequency), 'Choose Daily or Once.');
+        r.fixedCharges.push({
+          key: r.nextFixed++,
+          label: p.label,
+          amount: p.amount,
+          frequency: p.frequency,
+          postedDays: [],
+        });
+        message = 'Fixed charge added · ' + p.label + ' (' + p.frequency + ')';
+        break;
+      }
+
+      case 'removeFixedCharge': {
+        requireThat(r && active(r), 'Select an active stay.');
+        const idx = r.fixedCharges.findIndex((fc) => fc.key === Number(p.key));
+        requireThat(idx >= 0, 'Fixed charge not found.');
+        r.fixedCharges.splice(idx, 1);
+        message = 'Fixed charge removed';
+        break;
+      }
+
+      // v1.0.0: Simulated credit card pre-authorization hold.
+      case 'authorizeCard': {
+        requireThat(r && active(r), 'Select an active reservation.');
+        requireThat(
+          Number.isInteger(p.amount) && p.amount > 0 && p.amount <= 100000000,
+          'Enter a valid pre-authorization amount.',
+        );
+        r.authAmount = (r.authAmount || 0) + p.amount;
+        message = 'Card pre-authorized · €' + (p.amount / 100).toFixed(2);
         break;
       }
 
@@ -755,12 +1000,157 @@ const Hotel = (() => {
         break;
       }
 
-      // Folio routing instruction add/edit/delete.
+      // Folio window routing instruction add/edit/delete.
       case 'routing':
       case 'removeRouting':
         requireThat(r && active(r), 'Select a current reservation.');
         message = changeRouting(h, r, p, action === 'removeRouting');
         break;
+
+      // v1.0.0: Cross-room routing (route Window 1 charges to another reservation's folio).
+      case 'setRoomRouting': {
+        requireThat(r && active(r), 'Select an active reservation.');
+        const target = find(h, p.targetStayId);
+        requireThat(target && active(target) && target.id !== r.id, 'Choose another active reservation.');
+        requireThat(
+          p.codes?.length && p.codes.every((c) => routeCodes.includes(c)),
+          'Select at least one charge code.',
+        );
+        r.roomRouting = { targetStayId: target.id, codes: p.codes };
+        message = 'Cross-room routing saved → #' + target.id + ' (' + target.name + ')';
+        break;
+      }
+
+      case 'clearRoomRouting':
+        requireThat(r && active(r) && r.roomRouting, 'No cross-room routing configured.');
+        r.roomRouting = null;
+        message = 'Cross-room routing removed';
+        break;
+
+      // v1.0.0: Split a single unallocated folio charge into two exact-cent lines.
+      case 'splitCharge': {
+        inside();
+        const index = Number(p.index);
+        const line = r.lines[index];
+        requireThat(line && line.amount > 1 && !line.kind, 'Select an eligible charge to split.');
+        const part = Number(p.amount);
+        requireThat(
+          Number.isInteger(part) && part > 0 && part < line.amount,
+          'Split amount must be less than the charge total.',
+        );
+        r.lines.splice(
+          index,
+          1,
+          { ...line, amount: part },
+          { ...line, amount: line.amount - part },
+        );
+        message =
+          'Split ' +
+          line.label +
+          ' into €' +
+          (part / 100).toFixed(2) +
+          ' + €' +
+          ((line.amount - part) / 100).toFixed(2);
+        break;
+      }
+
+      // v1.0.0: Transfer an open folio balance to Accounts Receivable (Direct Bill).
+      case 'directBill': {
+        inside();
+        const w = Number(p.window || 1);
+        requireThat(windows.includes(w), 'Choose a valid window.');
+        const payee = h.guests.find((g) => g.key === Number(p.payee));
+        requireThat(
+          payee && (payee.kind === 'Company' || payee.kind === 'Travel Agent'),
+          'Select a Company or Travel Agent profile for Direct Bill.',
+        );
+        const amount = Number(p.amount);
+        requireThat(
+          Number.isInteger(amount) && amount > 0 && amount <= balance(r, w),
+          'Direct Bill amount cannot exceed the open window balance.',
+        );
+        const invKey = h.nextAr++;
+        r.lines.push({
+          day: d,
+          label: 'Direct Bill · ' + payee.name + ' (AR-' + invKey + ')',
+          amount: -amount,
+          window: w,
+          kind: 'directBill',
+        });
+        h.ar.push({
+          key: invKey,
+          day: d,
+          payee: payee.key,
+          payeeName: payee.name,
+          stayId: r.id,
+          guestName: r.name,
+          amount,
+          paid: 0,
+          status: 'Open',
+        });
+        message = 'Direct Bill AR-' + invKey + ' · ' + payee.name + ' · €' + (amount / 100).toFixed(2);
+        break;
+      }
+
+      // v1.0.0: Record a partial or full payment against an open Accounts Receivable invoice.
+      case 'arPayment': {
+        const inv = h.ar.find((x) => x.key === Number(p.invoice));
+        requireThat(inv && inv.status === 'Open', 'Select an open AR invoice.');
+        const amount = Number(p.amount);
+        requireThat(methods.includes(p.label), 'Select a payment method.');
+        requireThat(
+          Number.isInteger(amount) && amount > 0 && amount <= inv.amount - inv.paid,
+          'Payment cannot exceed the remaining invoice balance.',
+        );
+        inv.paid += amount;
+        if (inv.paid === inv.amount) inv.status = 'Paid';
+        message = 'AR-' + inv.key + ' payment · €' + (amount / 100).toFixed(2) + ' (' + inv.status + ')';
+        break;
+      }
+
+      // v1.0.0: Close the active cashier shift, calculate variances, and roll float.
+      case 'closeCashier': {
+        const actualCash = Number(p.actualCash);
+        const actualCard = Number(p.actualCard);
+        const nextFloat = Number(p.nextFloat);
+        requireThat(
+          [actualCash, actualCard, nextFloat].every((v) => Number.isInteger(v) && v >= 0 && v <= 100000000),
+          'Enter valid non-negative cash, card, and float amounts.',
+        );
+        const todayLines = h.stays
+          .flatMap((s) => s.lines)
+          .filter(
+            (l) =>
+              l.day === d &&
+              (l.label === 'Cash' ||
+                l.label === 'Training card' ||
+                l.kind === 'deposit' ||
+                l.kind === 'refund'),
+          );
+        const expectedCash = todayLines
+          .filter((l) => l.label.includes('Cash'))
+          .reduce((sum, l) => sum - l.amount, 0);
+        const expectedCard = todayLines
+          .filter((l) => l.label.includes('Training card'))
+          .reduce((sum, l) => sum - l.amount, 0);
+        const closedShift = h.cashier.shift;
+        h.cashier.closures.unshift({
+          shift: closedShift,
+          day: d,
+          openingFloat: h.cashier.float,
+          expectedCash,
+          actualCash,
+          cashVariance: actualCash - (h.cashier.float + expectedCash),
+          expectedCard,
+          actualCard,
+          cardVariance: actualCard - expectedCard,
+        });
+        h.cashier.shift++;
+        h.cashier.float = nextFloat;
+        h.cashier.openedDay = d;
+        message = 'Cashier shift ' + closedShift + ' closed';
+        break;
+      }
 
       // Manual transfer of a single unallocated charge between billing windows.
       case 'transfer': {
@@ -804,7 +1194,7 @@ const Hotel = (() => {
         message = n ? 'Room ' + n + ' assigned' : 'Assignment removed';
         break;
 
-      // Complete check-in on the arrival date into a ready, vacant room.
+      // Complete check-in on the arrival date into a ready, vacant (or shared) room.
       case 'checkin':
         booked();
         requireThat(!r.locked || n === r.room, 'Release Do Not Move before changing rooms.');
@@ -897,7 +1287,7 @@ const Hotel = (() => {
         message = 'Guest moved to ' + n;
         break;
 
-      // Post a manual folio charge (routed automatically) or partial/full payment.
+      // Post a manual folio charge (routed via cross-room / window routing) or payment.
       case 'charge':
       case 'payment': {
         inside();
@@ -915,7 +1305,7 @@ const Hotel = (() => {
           );
         else requireThat(chargeCodes.includes(p.label), 'Select a charge.');
         if (pay) r.lines.push({ day: d, label: p.label, amount: -p.amount, window: w });
-        else postCharge(r, { day: d, label: p.label, amount: p.amount, window: w });
+        else postCharge(r, { day: d, label: p.label, amount: p.amount, window: w }, h);
         message = p.label + ' · €' + (p.amount / 100).toFixed(2) + ' posted';
         break;
       }
@@ -954,15 +1344,20 @@ const Hotel = (() => {
         message = 'Checked out · Room ' + r.room + ' marked dirty';
         break;
 
-      // Update a single room's housekeeping status, including Out of order metadata.
+      // Update a single room's housekeeping status, including Out of order / Out of service.
       case 'clean':
         requireThat(h.rooms[n] && conditions.includes(p.status), 'Select a valid room and status.');
-        if (p.status === 'Out of order') {
-          requireThat(
-            !h.stays.some((x) => x.room === n && active(x)),
-            'Reassign the room before taking it out of order.',
-          );
-          const oooReason = String(p.oooReason || '').trim().slice(0, 120) || 'Maintenance';
+        if (p.status === 'Out of order' || p.status === 'Out of service') {
+          const isOoo = p.status === 'Out of order';
+          if (isOoo) {
+            requireThat(
+              !h.stays.some((x) => x.room === n && active(x)),
+              'Reassign the room before taking it out of order.',
+            );
+          }
+          const oooReason =
+            String(p.oooReason || '').trim().slice(0, 120) ||
+            (isOoo ? 'Maintenance' : 'Minor maintenance');
           const oooReturn =
             p.oooReturn === undefined || p.oooReturn === null || p.oooReturn === ''
               ? null
@@ -971,24 +1366,30 @@ const Hotel = (() => {
             oooReturn === null || (Number.isInteger(oooReturn) && oooReturn >= d && oooReturn <= d + 730),
             'Choose a valid expected return date on or after today.',
           );
-          h.rooms[n].status = p.status;
-          for (const b of h.blocks.filter((b) => !b.released && b.type === h.rooms[n].type && b.depart > d)) {
-            requireThat(
-              roomCount(h, b.type, Math.max(d, b.arrive), b.depart) >= 0,
-              'This would oversell an allocated block.',
-            );
+          if (isOoo) {
+            h.rooms[n].status = p.status;
+            for (const b of h.blocks.filter((b) => !b.released && b.type === h.rooms[n].type && b.depart > d)) {
+              requireThat(
+                roomCount(h, b.type, Math.max(d, b.arrive), b.depart) >= 0,
+                'This would oversell an allocated block.',
+              );
+            }
+            for (const x of h.stays.filter((x) => active(x) && x.type === h.rooms[n].type))
+              requireThat(
+                roomCount(h, x.type, Math.max(d, x.arrive), x.depart) >= 0,
+                'This would oversell an existing night.',
+              );
+          } else {
+            h.rooms[n].status = p.status;
           }
-          for (const x of h.stays.filter((x) => active(x) && x.type === h.rooms[n].type))
-            requireThat(
-              roomCount(h, x.type, Math.max(d, x.arrive), x.depart) >= 0,
-              'This would oversell an existing night.',
-            );
           h.rooms[n].oooReason = oooReason;
           h.rooms[n].oooReturn = oooReturn;
           message =
             'Room ' +
             n +
-            ' · Out of order (' +
+            ' · ' +
+            p.status +
+            ' (' +
             oooReason +
             (oooReturn !== null ? ' · return ' + date(oooReturn) : '') +
             ')';
@@ -1023,6 +1424,44 @@ const Hotel = (() => {
         break;
       }
 
+      // v1.0.0: Housekeeping attendant task sheets.
+      case 'assignTask': {
+        const credits = Number(p.credits || 1);
+        requireThat(attendants.includes(p.attendant), 'Select an attendant.');
+        requireThat(
+          h.rooms[n] && h.rooms[n].status !== 'Out of order',
+          'Select an in-service room.',
+        );
+        requireThat(Number.isInteger(credits) && credits >= 1 && credits <= 4, 'Credits must be 1–4.');
+        h.tasks.push({ key: h.nextTask++, day: d, attendant: p.attendant, room: n, credits, done: false });
+        message = 'Task assigned · Room ' + n + ' → ' + p.attendant;
+        break;
+      }
+
+      case 'completeTask': {
+        const task = h.tasks.find((t) => t.key === Number(p.key));
+        requireThat(task && !task.done, 'Choose an open housekeeping task.');
+        const nextStatus = ['Clean', 'Inspected'].includes(p.status) ? p.status : 'Clean';
+        task.done = true;
+        if (h.rooms[task.room] && h.rooms[task.room].status !== 'Out of order') {
+          h.rooms[task.room].status = nextStatus;
+          h.rooms[task.room].oooReason = '';
+          h.rooms[task.room].oooReturn = null;
+        }
+        message = 'Task complete · Room ' + task.room + ' → ' + nextStatus;
+        break;
+      }
+
+      // v1.0.0: Room discrepancy flagging (Skip = FO Occupied / HK Vacant, Sleep = reverse).
+      case 'setDiscrepancy':
+        requireThat(
+          h.rooms[n] && discrepancyStates.includes(p.discrepancy),
+          'Select a valid room and discrepancy state.',
+        );
+        h.rooms[n].discrepancy = p.discrepancy;
+        message = 'Room ' + n + ' discrepancy · ' + p.discrepancy;
+        break;
+
       // Single-transaction Night Audit / End of Day procedure.
       case 'audit':
         requireThat(
@@ -1030,7 +1469,7 @@ const Hotel = (() => {
           'Complete all departures first.',
         );
         for (const x of h.stays) {
-          if (x.state === 'In house') night(x, d);
+          if (x.state === 'In house') night(x, d, h);
           if (x.state === 'Booked' && x.arrive === d) {
             requireThat(!balance(x), 'Resolve deposits on unclaimed arrivals before audit.');
             x.state = 'No show';
@@ -1077,6 +1516,10 @@ const Hotel = (() => {
     alertAreas,
     traceDepartments,
     adjustmentReasons,
+    roomFeatures,
+    attendants,
+    discrepancyStates,
+    fixedChargeCodes,
     types,
     methods,
     conditions,

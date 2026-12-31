@@ -46,3 +46,12 @@ Front Desk	Traces	t_managing_reservations_adding_traces_to_reservations	Workflow
 Front Desk	Traces Workspace	t_managing_all_reservation_and_block_traces	Workflow	Property-wide trace list filtered by department and open/resolved status. No block traces yet.
 Front Desk	Reinstate Checked Out	t_departures_reinstating_checked_out_reservations	Workflow	Same-day departures only when previous room is vacant and in service.
 Financials	Billing Adjustments	t_admin_financial_cashiering_creating_adjustment_reason_codes	Workflow	Five preset adjustment/rebate reason codes capped at open window balance. No supervisor PIN approval.
+Bookings	Room Shares	t_managing_reservations_shares	Workflow	Share one physical room across multiple reservations without double-counting inventory.
+Inventory	Out of Service	t_housekeeping_out_of_service	Workflow	Separate from OOO: stays in sellable inventory with reason and optional return date.
+Inventory	Task Sheets	t_tasksheets_managing_task_sheets	Workflow	Assign rooms and credits to housekeeping attendants and mark Clean/Inspected.
+Inventory	Discrepancies	t_housekeeping_viewing_room_discrepancies	Workflow	Flag and resolve Skip and Sleep discrepancies per room.
+Bookings	Fixed Charges	t_postings_adjustments_posting_fixed_charges	Workflow	Attach Daily or Once recurring charges posted automatically during Night Audit.
+Financials	Accounts Receivable	c_accounts_receivable_accounts_receivable_ch	Workflow	Direct Bill transfers to Company/Agent AR invoices with partial/full payment settlement.
+Reports	Trial Balance	c_reports_trial_balance_report_trial_balance	Workflow	Daily category summary plus AR aging and RFC-4180 CSV export across all 10 reports.
+Financials	Cashier Closure	c_cashiering_finance_cashier_login	Workflow	Shift cash/card reconciliation with variance tracking and float rollover.
+Financials	Card Pre-Authorization	c_admin_financial_cashiering_about_credit_card_authorization_rules	Workflow	Simulated cumulative card hold displayed inside Billing folio.

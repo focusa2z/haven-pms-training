@@ -1,7 +1,7 @@
 ﻿# ============================================================================
-# Haven PMS Training 0.3.0 — Local Folder Installer (Install-Local.ps1)
+# Haven PMS Training 1.0.0 — Local Folder Installer (Install-Local.ps1)
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+.
-# Extracts dist\HavenPMS-0.3.0-Portable.zip into "Haven Training\" beside this
+# Extracts dist\HavenPMS-1.0.0-Portable.zip into "Haven Training\" beside this
 # script, preserves any existing StudentData\ folder, verifies every file's
 # SHA-256 against .build\app\, and creates/verifies "Start Haven PMS.lnk".
 # ============================================================================
@@ -23,12 +23,12 @@ if (Get-Process -Name Haven -ErrorAction SilentlyContinue | Where-Object Path -e
     throw 'Close this copy of Haven before updating.'
 }
 
-$source = Join-Path $PSScriptRoot 'dist\HavenPMS-0.3.0-Portable.zip'
+$source = Join-Path $PSScriptRoot 'dist\HavenPMS-1.0.0-Portable.zip'
 if (!(Test-Path $source)) { throw 'Build and validate the desktop package first.' }
 
 # Extract portable files (StudentData\ is not in the ZIP, so progress is preserved).
 New-Item -ItemType Directory -Force -Path $target | Out-Null
-Set-Content -LiteralPath $marker -Value 'Haven Training 0.3.0'
+Set-Content -LiteralPath $marker -Value 'Haven Training 1.0.0'
 Expand-Archive -LiteralPath $source -DestinationPath $target -Force
 
 # Load System.IO.Compression assembly for Windows PowerShell 5.1 compatibility.

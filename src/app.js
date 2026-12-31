@@ -203,7 +203,7 @@ function tasks() {
   ];
 }
 
-// Optional advanced workflows using 0.3.0 features (rendered in `.lesson-adv` cards).
+// Optional advanced workflows using v1.0.0 features (rendered in `.lesson-adv` cards).
 function advancedTasks() {
   return [
     [
@@ -223,6 +223,24 @@ function advancedTasks() {
       'Open Housekeeping Board → Bulk Update Status to clean multiple rooms at once, then press Shift+F3 to verify occupancy in House Status.',
       h.log.some((x) => x.action === 'bulkClean'),
       'House Status',
+    ],
+    [
+      'Room Share, Cross-Type Upgrade & Fixed Charges',
+      'Assign a room, add a sharing guest, try a complimentary cross-type upgrade, or attach a Daily/Once fixed charge.',
+      h.log.some((x) => x.action === 'addShare' || x.action === 'upgrade' || x.action === 'addFixedCharge'),
+      'Room Assignment',
+    ],
+    [
+      'Task Sheets & Room Discrepancies',
+      'Assign a room to an attendant on Task Sheets, complete it as Inspected, and flag/resolve a Skip or Sleep discrepancy.',
+      h.log.some((x) => x.action === 'completeTask' || x.action === 'setDiscrepancy'),
+      'Task Sheets',
+    ],
+    [
+      'Direct Bill (AR) & Cashier Closure',
+      'Transfer a folio balance to a Company/Agent AR invoice in Billing, post payment in Accounts Receivable, and close Cashier Shift #1.',
+      h.log.some((x) => x.action === 'directBill' || x.action === 'closeCashier'),
+      'Cashier Closure',
     ],
   ];
 }
@@ -388,6 +406,7 @@ function rooms() {
       Occupied: list.filter(([n]) => H.live(h, n)),
       Dirty: list.filter(([, q]) => q.status === 'Dirty'),
       'Out of order': list.filter(([, q]) => q.status === 'Out of order'),
+      'Out of service': list.filter(([, q]) => q.status === 'Out of service'),
     };
   $('#panel').innerHTML =
     tabbar(tabs) +
@@ -401,11 +420,20 @@ function rooms() {
           const current = H.live(h, n),
             next = arr().find((r) => r.room === n);
           const hkExtra =
-            q.status === 'Out of order' && (q.oooReason || q.oooReturn !== null)
+            (q.status === 'Out of order' || q.status === 'Out of service') &&
+            (q.oooReason || q.oooReturn !== null)
               ? `<br><small>${esc(q.oooReason || 'Maintenance')}${q.oooReturn !== null && q.oooReturn !== undefined ? ' · return ' + date(q.oooReturn) : ''}</small>`
               : '';
+          const statusColor =
+            q.status === 'Dirty'
+              ? 'amber'
+              : q.status === 'Out of order'
+                ? 'gray'
+                : q.status === 'Out of service'
+                  ? 'amber'
+                  : 'green';
           return `<tr><td><b>${n}</b></td><td>${q.type}</td><td>${current ? 'Occupied' : 'Vacant'}</td>
-    <td>${badge(q.status, q.status === 'Dirty' ? 'amber' : q.status === 'Out of order' ? 'gray' : 'green')}${hkExtra}</td>
+    <td>${badge(q.status, statusColor)}${hkExtra}</td>
     ${[current, next].map((r) => '<td>' + (r ? btn('detail', esc(r.name), 'link', r.id) : '—') + '</td>').join('')}
     <td>${btn('clean', 'Update status', 'more', n)}</td></tr>`;
         })
@@ -773,6 +801,16 @@ function folio(r, w = 1) {
     'Billing · Guest folio',
     (closed ? '' : alertBanners(r, 'Check-Out')) +
       summary(r) +
+      (r.authAmount > 0 ? note('Card pre-authorization hold: <b>' + money(r.authAmount) + '</b>') : '') +
+      (r.roomRouting
+        ? note(
+            'Cross-room routing active → #' +
+              r.roomRouting.targetStayId +
+              ' (' +
+              esc(H.find(h, r.roomRouting.targetStayId)?.name || 'Unknown') +
+              ')',
+          )
+        : '') +
       '<div class="between"><b>Payee · ' +
       esc(payeeName) +
       '</b>' +
@@ -807,8 +845,10 @@ function folio(r, w = 1) {
           ? btn('reinstateCheckout', 'Reinstate Checked Out', 'primary', r.id)
           : ''
         : (lines.some((l) => l.amount > 0 && !l.kind) ? btn('transfer', 'Transfer', '', r.id) : '') +
+          (lines.some((l) => l.amount > 1 && !l.kind) ? btn('split-charge', 'Split', '', r.id) : '') +
           btn('charge', 'Post charge', '', r.id) +
           (amount > 0 ? btn('adjust', 'Adjust / Rebate', '', r.id) : '') +
+          (amount > 0 ? btn('direct-bill', 'Direct Bill', '', r.id) : '') +
           (amount < 0 && w === 1 ? btn('returnCredit', 'Return credit', '', r.id) : '') +
           (amount > 0 ? btn('payment', 'Post payment', 'primary', r.id) : '') +
           (r.depart === h.today
@@ -874,7 +914,7 @@ function openAction(a, id) {
           '</div>' +
           btn('calendar', 'Room calendar') +
           btn('reset', 'Reset Trainee ' + profile + '’s hotel', 'danger') +
-          '<p class="muted">Haven PMS · Training Edition 0.3.0<br>Independent simulation. No live hotel, payment or key systems are connected. Use fictional information only.</p>',
+          '<p class="muted">Haven PMS · Training Edition 1.0.0<br>Independent simulation. No live hotel, payment or key systems are connected. Use fictional information only.</p>',
       );
     case 'switch':
       return openProfile(Number(id));
@@ -964,8 +1004,8 @@ function openAction(a, id) {
       const statusSel = $('#task').elements.status;
       const oooBox = $('#ooo-fields');
       const toggleOoo = () => {
-        const isOoo = statusSel.value === 'Out of order';
-        oooBox.style.display = isOoo ? 'grid' : 'none';
+        const show = statusSel.value === 'Out of order' || statusSel.value === 'Out of service';
+        oooBox.style.display = show ? 'grid' : 'none';
       };
       statusSel.onchange = toggleOoo;
       toggleOoo();
@@ -1122,6 +1162,23 @@ document.addEventListener('submit', async (e) => {
   } else if (id) p.id = Number(id);
   if (a === 'bulkClean') p.rooms = new FormData(form).getAll('rooms');
   if (a === 'addTrace') p.day = H.number(p.day);
+  if (a === 'addShare')
+    Object.assign(p, {
+      arrive: H.number(p.arrive),
+      depart: H.number(p.depart),
+      adults: Number(p.adults),
+      rate: Math.round(Number(p.rate) * 100),
+      checkinNow: !!p.checkinNow,
+    });
+  if (a === 'upgrade') p.keepRate = !!p.keepRate;
+  if (a === 'setRoomRouting') p.codes = new FormData(form).getAll('codes');
+  if (a === 'closeCashier')
+    Object.assign(p, {
+      actualCash: Math.round(Number(p.actualCash) * 100),
+      actualCard: Math.round(Number(p.actualCard) * 100),
+      nextFloat: Math.round(Number(p.nextFloat) * 100),
+    });
+  if (a === 'assignTask') p.credits = Number(p.credits);
   if (a === 'reserve')
     Object.assign(p, {
       arrive: H.number(p.arrive),
@@ -1220,6 +1277,7 @@ document.addEventListener('submit', async (e) => {
     if (a === 'message') return messages(H.find(h, id));
     if (a === 'addAlert') return alertsModal(H.find(h, id));
     if (a === 'addTrace') return tracesModal(H.find(h, id));
+    if (a === 'addFixedCharge') return fixedChargesModal(H.find(h, id));
     if (a === 'routing' || a === 'removeRouting') return routingList(H.find(h, id));
     if (a === 'charge') {
       const stay = H.find(h, id);
@@ -1229,8 +1287,23 @@ document.addEventListener('submit', async (e) => {
     if (a === 'cancel')
       return modal('Cancellation confirmed', note(esc(h.log[0].message)), btn('close', 'Done', 'primary'));
     if (a === 'early' || a === 'returnCredit') return folio(H.find(h, id));
-    if (a === 'deposits' || a === 'reinstateCheckout') return detail(H.find(h, id));
-    if (a === 'charge' || a === 'payment' || a === 'adjust' || a === 'transfer')
+    if (
+      a === 'deposits' ||
+      a === 'reinstateCheckout' ||
+      a === 'upgrade' ||
+      a === 'addShare' ||
+      a === 'authorizeCard' ||
+      a === 'setRoomRouting'
+    )
+      return detail(H.find(h, id));
+    if (
+      a === 'charge' ||
+      a === 'payment' ||
+      a === 'adjust' ||
+      a === 'transfer' ||
+      a === 'splitCharge' ||
+      a === 'directBill'
+    )
       return folio(H.find(h, id), a === 'transfer' ? Number(p.target) : currentWindow);
     if (a === 'reserve' || a === 'pickup') return detail(H.find(h, id || h.next - 1));
     toast(a === 'reset' ? 'Hotel reset' : h.log[0].message);

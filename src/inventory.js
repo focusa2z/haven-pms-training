@@ -17,6 +17,7 @@ function houseStatus() {
   const entries = Object.entries(h.rooms);
   const totalRooms = entries.length;
   const oooRooms = entries.filter(([, q]) => q.status === 'Out of order').length;
+  const oosRooms = entries.filter(([, q]) => q.status === 'Out of service').length;
   const roomsToSell = Math.max(0, totalRooms - oooRooms);
   const checkedInToday = h.stays.filter((r) => r.state === 'In house' && r.arrive === h.today).length;
   const checkedOutToday = h.stays.filter((r) => r.state === 'Checked out' && r.depart === h.today).length;
@@ -42,7 +43,7 @@ function houseStatus() {
         <div class="row">${btn('route', 'Property Availability', '', 'Property Availability')}${btn('route', 'Housekeeping Board', 'primary', 'Housekeeping Board')}</div>
       </div>
       <div class="stats">
-        <div class="stat"><div class="between">${icon('hotel')}<small>Rooms to Sell</small></div><b>${roomsToSell}</b><small>${totalRooms} physical · ${oooRooms} out of order</small></div>
+        <div class="stat"><div class="between">${icon('hotel')}<small>Rooms to Sell</small></div><b>${roomsToSell}</b><small>${totalRooms} physical · ${oooRooms} OOO · ${oosRooms} OOS</small></div>
         <div class="stat"><div class="between">${icon('bed')}<small>Current Occupancy</small></div><b>${currentPct}%</b><small>${inside().length} in house right now</small></div>
         <div class="stat"><div class="between">${icon('chart')}<small>Projected Tonight</small></div><b>${projectedPct}%</b><small>${projectedOccupied} of ${roomsToSell} sellable rooms</small></div>
         <div class="stat"><div class="between">${icon('time')}<small>Vacant &amp; Ready</small></div><b>${vacantReady}</b><small>Clean or inspected &amp; vacant</small></div>
@@ -100,14 +101,20 @@ function roomInfo(n) {
   const q = h.rooms[n],
     list = h.stays.filter((r) => r.room === n && H.active(r));
   const oooNote =
-    q.status === 'Out of order'
+    q.status === 'Out of order' || q.status === 'Out of service'
       ? note(
-          'Out of order · ' +
+          q.status +
+            ' · ' +
             esc(q.oooReason || 'Maintenance') +
             (q.oooReturn !== null && q.oooReturn !== undefined
               ? ' · Expected return ' + date(q.oooReturn)
               : ''),
         )
+      : '';
+  const featNote = q.features?.length ? '<p><small>Features: ' + esc(q.features.join(', ')) + '</small></p>' : '';
+  const discNote =
+    q.discrepancy && q.discrepancy !== 'None'
+      ? note('Room discrepancy: ' + esc(q.discrepancy))
       : '';
   modal(
     'Room ' + n,
@@ -118,7 +125,9 @@ function roomInfo(n) {
       ' · ' +
       (H.live(h, n) ? 'Occupied' : 'Vacant') +
       '</p>' +
+      featNote +
       oooNote +
+      discNote +
       listStays(list),
     btn('clean', 'Update room status', 'primary', n),
   );
@@ -288,6 +297,7 @@ function availableRoomForm() {
     select('Room type', 'type', ['All types', ...types]) +
     select('Room status', 'condition', ['Any', 'Ready', 'Clean', 'Inspected', 'Dirty']) +
     select('Floor', 'floor', ['All', 1, 2, 3, 4]) +
+    select('Feature', 'feature', ['Any feature', ...H.roomFeatures]) +
     '<button class="primary">Search</button></form><div id="room-list"></div>';
   searchRooms(Object.fromEntries(new FormData($('#room-search'))));
 }
@@ -299,6 +309,7 @@ function searchRooms(p) {
   const rows = Object.entries(h.rooms).filter(([n, q]) => {
     if (p.floor !== 'All' && !n.startsWith(p.floor)) return false;
     if (p.type !== 'All types' && p.type !== q.type) return false;
+    if (p.feature && p.feature !== 'Any feature' && !(q.features || []).includes(p.feature)) return false;
     if (
       p.condition === 'Ready'
         ? !['Clean', 'Inspected'].includes(q.status)
@@ -317,7 +328,7 @@ function searchRooms(p) {
     date(depart) +
     '. Current housekeeping condition is shown. Unassigned bookings and group allocations also reduce sellable inventory.</p>' +
     table(
-      ['Room', 'Floor', 'Room type', 'Housekeeping today', 'Sellable by type'],
+      ['Room', 'Floor', 'Room type', 'Features', 'Housekeeping today', 'Sellable by type'],
       rows
         .map(
           ([n, q]) =>
@@ -327,6 +338,8 @@ function searchRooms(p) {
             n[0] +
             '</td><td>' +
             q.type +
+            '</td><td>' +
+            esc((q.features || []).join(', ') || '—') +
             '</td><td>' +
             q.status +
             '</td><td>' +

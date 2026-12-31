@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-# Haven PMS Training 0.3.0 — Build Script (build.ps1)
+# Haven PMS Training 1.0.0 — Build Script (build.ps1)
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 # Steps:
 #   1. Fetch & SHA-256-verify pinned WebView2 SDK and WiX Toolset archives
@@ -7,9 +7,9 @@
 #   2. Generate the 64x64 teal hotel-bell icon (.build\Haven.ico).
 #   3. Stage runtime DLLs, licenses, and web UI files into .build\app\.
 #   4. Compile src\Haven.cs into .build\app\Haven.exe (.NET Framework 4.8 x64).
-#   5. Compile and link src\setup.wxs into dist\HavenPMS-0.3.0-Setup.msi.
-#   6. Create dist\HavenPMS-0.3.0-Portable.zip from staged app files.
-#   7. Compile standalone one-click installer dist\HavenPMS-0.3.0-Setup.exe
+#   5. Compile and link src\setup.wxs into dist\HavenPMS-1.0.0-Setup.msi.
+#   6. Create dist\HavenPMS-1.0.0-Portable.zip from staged app files.
+#   7. Compile standalone one-click installer dist\HavenPMS-1.0.0-Setup.exe
 #      embedding the portable ZIP payload (no MSI service required).
 #   8. Emit dist\SHA256SUMS.txt for all release artifacts.
 # ============================================================================
@@ -65,17 +65,17 @@ if ($LASTEXITCODE) { throw 'Compilation failed' }
 # Build the per-user MSI installer using WiX candle + light.
 & .build\wix\tools\candle.exe -nologo -out .build\setup.wixobj src\setup.wxs
 if ($LASTEXITCODE) { throw 'Installer compilation failed' }
-& .build\wix\tools\light.exe -nologo -sval -spdb -ext WixUIExtension -out dist\HavenPMS-0.3.0-Setup.msi .build\setup.wixobj
+& .build\wix\tools\light.exe -nologo -sval -spdb -ext WixUIExtension -out dist\HavenPMS-1.0.0-Setup.msi .build\setup.wixobj
 if ($LASTEXITCODE) { throw 'Installer linking failed' }
 
-# Build the clean portable ZIP from the 13 staged app files (excluding any QA/smoke artifacts).
-$portableZip = 'dist\HavenPMS-0.3.0-Portable.zip'
+# Build the clean portable ZIP from the 14 staged app files (excluding any QA/smoke artifacts).
+$portableZip = 'dist\HavenPMS-1.0.0-Portable.zip'
 $stageItems = Get-ChildItem '.build\app' | Where-Object { $_.Name -notin @('QA', 'smoke.log') }
 if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
 Compress-Archive -Path $stageItems.FullName -DestinationPath $portableZip -Force
 
 # Compile standalone one-click Setup.exe embedding the portable ZIP as HavenPayload.zip.
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:.build\Haven.ico /out:dist\HavenPMS-0.3.0-Setup.exe `
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:.build\Haven.ico /out:dist\HavenPMS-1.0.0-Setup.exe `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll /r:Microsoft.CSharp.dll `
     /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
     "/resource:$portableZip,HavenPayload.zip" src\Installer.cs
@@ -83,10 +83,10 @@ if ($LASTEXITCODE) { throw 'Standalone Setup.exe compilation failed' }
 
 # Write SHA256SUMS.txt covering all release binaries and the coverage map.
 $artifacts = @(
-    'dist\HavenPMS-0.3.0-Setup.exe',
-    'dist\HavenPMS-0.3.0-Setup.msi',
-    'dist\HavenPMS-0.3.0-Portable.zip',
-    'dist\OPERA-Cloud-26.5-Map-0.3.0.html'
+    'dist\HavenPMS-1.0.0-Setup.exe',
+    'dist\HavenPMS-1.0.0-Setup.msi',
+    'dist\HavenPMS-1.0.0-Portable.zip',
+    'dist\OPERA-Cloud-26.5-Map-1.0.0.html'
 ) | Where-Object { Test-Path $_ }
 
 $sums = foreach ($path in $artifacts) {

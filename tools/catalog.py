@@ -3,7 +3,7 @@
 Reads cached Table of Contents HTML files from `.build/docs/<version>.htm` (downloading
 them with curl.exe if absent), maps document IDs across 23 releases (21.4 to 26.5),
 merges verified screen coverage rows from `tools/screens.tsv`, and emits the standalone
-interactive HTML report at `dist/OPERA-Cloud-26.5-Map-0.3.0.html`.
+interactive HTML report at `dist/OPERA-Cloud-26.5-Map-1.0.0.html`.
 """
 from pathlib import Path
 from collections import Counter
@@ -55,6 +55,15 @@ EXERCISES = {
     "t_managing_all_reservation_and_block_traces": "Front Desk → Traces Workspace · property-wide list",
     "t_departures_reinstating_checked_out_reservations": "Front Desk → Checked Out → Reinstate Checked Out",
     "t_admin_financial_cashiering_creating_adjustment_reason_codes": "Financials → Billing → Adjust / Rebate",
+    "t_managing_reservations_shares": "Bookings → Room Shares · shared physical room",
+    "t_housekeeping_out_of_service": "Inventory → Out of Service · sellable maintenance status",
+    "t_tasksheets_managing_task_sheets": "Inventory → Task Sheets · attendant assignments & credits",
+    "t_housekeeping_viewing_room_discrepancies": "Inventory → Discrepancies · Skip / Sleep resolution",
+    "t_postings_adjustments_posting_fixed_charges": "Bookings → Fixed Charges · Daily / Once auto-posting",
+    "c_accounts_receivable_accounts_receivable_ch": "Financials → Accounts Receivable & Direct Bill",
+    "c_reports_trial_balance_report_trial_balance": "Reports → Trial Balance · net postings by category",
+    "c_cashiering_finance_cashier_login": "Financials → Cashier Closure · shift count & variance",
+    "c_admin_financial_cashiering_about_credit_card_authorization_rules": "Financials → Card Pre-Authorization hold",
 }
 
 
@@ -120,4 +129,4 @@ result = (
     .replace("<!--SCREENS-->", "".join(screen_rows))
 )
 (ROOT / "dist").mkdir(exist_ok=True)
-(ROOT / "dist" / "OPERA-Cloud-26.5-Map-0.3.0.html").write_text(result, encoding="utf-8")
+(ROOT / "dist" / "OPERA-Cloud-26.5-Map-1.0.0.html").write_text(result, encoding="utf-8")

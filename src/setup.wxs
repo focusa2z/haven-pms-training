@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Haven PMS Training 0.3.0 — WiX v3 Per-User Windows Installer (src/setup.wxs)
+  Haven PMS Training 1.0.0 — WiX v3 Per-User Windows Installer (src/setup.wxs)
   - UpgradeCode stays fixed across releases so newer MSIs upgrade cleanly in place.
   - Installs per-user under %LOCALAPPDATA%\Programs\HavenPMS (no admin rights needed).
-  - Packages exactly 13 payload files (6 host/runtime files + 7 web UI files).
+  - Packages exactly 14 payload files (6 host/runtime files + 8 web UI files).
   - Preserves user training data under %LOCALAPPDATA%\HavenPMS\Profiles on uninstall.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="Haven PMS Training" Language="1033" Version="0.3.0" Manufacturer="Haven Training" UpgradeCode="8E2133A1-C65C-452A-9C18-295F3E21A660">
+  <Product Id="*" Name="Haven PMS Training" Language="1033" Version="1.0.0" Manufacturer="Haven Training" UpgradeCode="8E2133A1-C65C-452A-9C18-295F3E21A660">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of Haven is installed." AllowSameVersionUpgrades="yes"/>
     <MediaTemplate EmbedCab="yes"/>
@@ -33,11 +33,12 @@
               <Shortcut Id="Desktop" Directory="DesktopFolder" Name="Haven PMS Training" WorkingDirectory="INSTALLDIR" Target="[#Exe]" Icon="Haven.ico"/>
               <RemoveFolder Id="RemoveApp" Directory="INSTALLDIR" On="uninstall"/>
             </Component>
-            <!-- Bundled offline HTML/CSS/JS PMS interface (7 files) -->
+            <!-- Bundled offline HTML/CSS/JS PMS interface (8 files) -->
             <Directory Id="Web" Name="ui">
               <Component Id="Interface" Guid="F892D942-75BE-4D14-846A-E22C4071051D" Win64="yes">
                 <RegistryValue Root="HKCU" Key="Software\HavenPMS" Name="Interface" Type="integer" Value="1" KeyPath="yes"/>
                 <File Source="src\inventory.js"/>
+                <File Source="src\operations.js"/>
                 <File Source="src\workspace.js"/>
                 <File Source="src\index.html"/>
                 <File Source="src\app.js"/>
