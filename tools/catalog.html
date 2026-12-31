@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>OPERA Cloud • Training coverage</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 "Segoe UI",sans-serif;background:#f3f6f7;color:#163644;margin:0}header{background:#12384b;color:white;padding:26px 5%}header p{max-width:980px;color:#daeeef}main{margin:24px 5%}h1{font-weight:550;margin:0}a{color:#026d70}header a{color:#97e2de}input,select,button{padding:9px;font:inherit;border:1px solid #aac1ca;border-radius:4px;background:white;color:inherit;max-width:260px}button{cursor:pointer}label{display:grid;font-size:13px;font-weight:600;gap:4px}section{display:flex;flex-wrap:wrap;gap:15px}table{width:100%;border-collapse:collapse;font-size:14px;background:white}td,th{padding:11px 15px;border-bottom:1px solid #d5e0e4;text-align:left}th{position:sticky;top:0;background:#e4ecee}td:first-child{width:38%}td:nth-child(2){width:20%}td small{display:block;color:#567380}b{color:#00706c}summary{cursor:pointer;font-weight:600}details{padding:12px 0}article{padding:18px;background:white;border-left:4px solid #277771;margin:18px 0}</style>
+<header><h1>OPERA Cloud · Training coverage</h1><p>Haven PMS 0.3.0 &nbsp; / &nbsp; Reference release 26.5 &nbsp; / &nbsp; December 2026</p>
+<p>Search a local index of Oracle guide links. Open a row to check the original document online. Each row represents one document ID. A single page may cover many actions. Renamed or missing files do not establish when features appeared or disappeared.</p>
+<a href="https://docs.oracle.com/en/industries/hospitality/hotels.html">Oracle release directory</a> · <a href="https://docs.oracle.com/en/industries/hospitality/opera-cloud/26.5/ocsuh/index.html">26.5 user guide</a></header>
+<main><section><label>Guide release<select id="release"></select></label><label>Compare with<select id="compare"></select></label>
+<label>Chapter<select id="area"></select></label><label>Training coverage<select id="state"><option>All pages</option><option>Partial exercise</option><option>Unmapped</option></select></label>
+<label>Search the link index<input id="query" type="search" placeholder="Try deposit or housekeeping"></label></section>
+<p id="count"></p>
+<details><summary>Screen checks · Haven 0.3.0 against the 26.5 public guide</summary>
+<article><strong>All visual matches and complete vendor workflows remain unverified.</strong> Links identify the nearest reference topic. The table covers the installed build, independent of the guide filters. The test column describes checks on Haven only. “Workflow” means the automated test exercised at least one path. “Opened” means the menu route opened. “Rule only” means a logic test ran without completing the screen in an interface test. “Unverified” means no direct test. Anything absent from this table is unverified, including button placement, role-specific options, ancillary applications, configured controls and older editions.</article>
+<table><thead><tr><th>Screen and guide link</th><th>Haven test</th><th>Differences and unverified behavior</th></tr></thead><tbody><!--SCREENS--></tbody></table>
+</details>
+<details><summary>How to read this map</summary><article>Labels are generated from public document filenames. Partial exercise means a related activity exists in this build. No vendor screen has been independently certified as identical. Unmapped means no exercise is explicitly linked here. Results include setup, reference, mobile and administration topics. Select another release to see links present only on one side. Chapter assignments follow the selected guide. Only guides with a verified release header and readable contents were indexed. Missing editions and OPERA 5 are outside this comparison.</article></details>
+<details><summary>Hotel software landscape · 30 examples for future training</summary><article>
+<p><strong>Current focus</strong> · Oracle OPERA Cloud</p>
+<p><strong>Other PMS products</strong> · Oracle OPERA 5, Mews, Cloudbeds, apaleo, Agilysys Stay, Beds24, Clock PMS+, eZee Absolute, Guestline, HotelFriend, HotelKey, Hotelogix, HotelRunner, HotelTime, Infor Hospitality, Little Hotelier, Maestro, Newbook, RDPWin, ResNexus, RMS Cloud, RoomRaccoon, Shiji Enterprise Platform, Sirvoy, Stayntouch, ThinkReservations and WebRezPro.</p>
+<p><strong>Hotel operations and housekeeping</strong> · Flexkeeping and hotelkit.</p>
+<p><a href="https://iioutlook.com/vendors/hospitality">Vendor directory</a> · <a href="https://hoteltechreport.com/operations/property-management-systems">Hotel Tech Report</a> · <a href="https://capsolve.com/homepage/research/property-management-systems/">Capsolve</a>. Directories cover different products and markets. The examples are a working list, not a worldwide count.</p></article></details>
+<div id="nav"></div><table><thead><tr><th>Topic inferred from link</th><th>Guide area</th><th>Training exercise</th><th>Release comparison</th></tr></thead><tbody id="results"></tbody></table>
+<script>
+const data=/*DATA*/,versions=/*RELEASES*/;
+const el=id=>document.getElementById(id);
+const fill=(id,choices)=>choices.forEach(s=>el(id).add(new Option(s,s)));
+fill('release',versions.slice().reverse());fill('compare',['None',...versions.slice().reverse()]);
+let page=0;
+function areaFor(row,v){return Object.entries(row[1]).find(([,editions])=>editions.includes(v))?.[0]}
+function label(id){return id.replace(/^(ch|part|c|r|t)_/,'').replace(/[-_]/g,' ')}
+function display(refresh=false){
+ const v=el('release').value,c=el('compare').value,q=el('query').value.toLowerCase(),s=el('state').selectedIndex;
+ if(refresh){el('area').length=0;fill('area',['All areas',...Array.from(new Set(data.flatMap(r=>[areaFor(r,v),areaFor(r,c)]).filter(Boolean))).sort()])}
+ const area=el('area').value;
+ const rows=data.filter(row=>{
+ const a=areaFor(row,v)||areaFor(row,c);
+ return a&&(area==='All areas'||area===a)&&(!s||(s===1)===!!row[2])&&(label(row[0])+' '+row[2]+' '+a).toLowerCase().includes(q);
+ });
+ el('count').textContent=versions.length+' guides · '+data.length+' unique document IDs · '+rows.length+' matching · '+rows.filter(row=>row[2]).length+' with a linked partial exercise';
+ el('nav').innerHTML='<p><button id="prev" '+(page?'':'disabled')+'>Previous</button> &nbsp; Page '+(page+1)+' of '+Math.max(1,Math.ceil(rows.length/60))+' &nbsp; <button id="next" '+(page*60+60>=rows.length?'disabled':'')+'>Next</button></p>';
+ el('next').onclick=()=>{page++;display()};el('prev').onclick=()=>{page--;display()};
+ el('results').innerHTML=rows.slice(page*60,page*60+60).map(row=>{
+ const a=areaFor(row,v),b=areaFor(row,c),id=row[0];
+ function guide(version){return '<a target="_blank" rel="noopener" href="https://docs.oracle.com/en/industries/hospitality/opera-cloud/'+version+'/ocsuh/'+id+'.htm">'+version+'</a>'}
+ return '<tr><td>'+label(id)+'<small>'+Object.values(row[1]).flat().length+' guides</small></td><td>'+(a||b)+'</td><td>'+(row[2]?'<b>Partial</b> · '+row[2]:'Unmapped')+'</td><td>'+[a&&guide(v),b&&guide(c)].filter(Boolean).join(' / ')+'</td></tr>';
+ }).join('');
+}
+document.oninput=e=>{page=0;display(['compare','release'].includes(e.target.id))};display(true);
+</script></main></html>

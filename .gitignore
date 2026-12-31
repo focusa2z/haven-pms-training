@@ -1,0 +1,6 @@
+.build/
+dist/
+node_modules/
+*.user
+Haven Training/
+Start Haven PMS.lnk

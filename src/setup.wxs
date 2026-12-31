@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Haven PMS Training 0.3.0 — WiX v3 Per-User Windows Installer (src/setup.wxs)
+  - UpgradeCode stays fixed across releases so newer MSIs upgrade cleanly in place.
+  - Installs per-user under %LOCALAPPDATA%\Programs\HavenPMS (no admin rights needed).
+  - Packages exactly 13 payload files (6 host/runtime files + 7 web UI files).
+  - Preserves user training data under %LOCALAPPDATA%\HavenPMS\Profiles on uninstall.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Haven PMS Training" Language="1033" Version="0.3.0" Manufacturer="Haven Training" UpgradeCode="8E2133A1-C65C-452A-9C18-295F3E21A660">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Haven is installed." AllowSameVersionUpgrades="yes"/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="Haven.ico" SourceFile=".build\Haven.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="Haven.ico"/>
+    <Condition Message="This edition requires 64-bit Windows 10 or later.">Installed OR (VersionNT64 AND WindowsBuild &gt;= 9600)</Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="DesktopFolder"/>
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="HavenPMS">
+            <!-- Native WinForms host, WebView2 runtime loader, licenses, and shortcuts -->
+            <Component Id="Program" Guid="13CC6E7F-1D5A-4827-937F-95DFD93AE4FF" Win64="yes">
+              <RegistryValue Root="HKCU" Key="Software\HavenPMS" Name="Installed" Type="integer" Value="1" KeyPath="yes"/>
+              <File Id="Exe" Source=".build\app\Haven.exe"/>
+              <File Source=".build\app\Microsoft.Web.WebView2.Core.dll"/>
+              <File Source=".build\app\Microsoft.Web.WebView2.WinForms.dll"/>
+              <File Source=".build\app\WebView2Loader.dll"/>
+              <File Source=".build\app\LICENSE.txt"/>
+              <File Source=".build\app\NOTICE.txt"/>
+              <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Haven PMS Training" WorkingDirectory="INSTALLDIR" Target="[#Exe]" Icon="Haven.ico"/>
+              <Shortcut Id="Desktop" Directory="DesktopFolder" Name="Haven PMS Training" WorkingDirectory="INSTALLDIR" Target="[#Exe]" Icon="Haven.ico"/>
+              <RemoveFolder Id="RemoveApp" Directory="INSTALLDIR" On="uninstall"/>
+            </Component>
+            <!-- Bundled offline HTML/CSS/JS PMS interface (7 files) -->
+            <Directory Id="Web" Name="ui">
+              <Component Id="Interface" Guid="F892D942-75BE-4D14-846A-E22C4071051D" Win64="yes">
+                <RegistryValue Root="HKCU" Key="Software\HavenPMS" Name="Interface" Type="integer" Value="1" KeyPath="yes"/>
+                <File Source="src\inventory.js"/>
+                <File Source="src\workspace.js"/>
+                <File Source="src\index.html"/>
+                <File Source="src\app.js"/>
+                <File Source="src\style.css"/>
+                <File Source="src\engine.js"/>
+                <File Source="src\visual.js"/>
+                <RemoveFolder Id="RemoveUI" Directory="Web" On="uninstall"/>
+              </Component>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Complete" Title="Haven PMS" Level="1">
+      <ComponentRef Id="Program"/>
+      <ComponentRef Id="Interface"/>
+    </Feature>
+    <UI>
+      <UIRef Id="WixUI_Minimal"/>
+    </UI>
+    <WixVariable Id="WixUILicenseRtf" Value="src\welcome.rtf"/>
+  </Product>
+</Wix>

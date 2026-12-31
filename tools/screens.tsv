@@ -1,0 +1,48 @@
+Area	Screen or action	Reference	Internal test	Open gaps
+Home	Dashboard	c_home_dashboard	Desktop launch	Fixed layout and sample property. No configurable tiles.
+Home	Quick Launch	c_getting_started_quick_launch	Workflow	F2 opens a route search. Personal links and other key combinations need verification.
+Client Relations	Manage Profiles	t_managing_profiles	Workflow	Guest, Company and Travel Agent types with search and filter. Linked contacts and duplicate merge remain outside this build.
+Client Relations	New Guest Profile	t_creating_profiles	Workflow	Supports Guest, Company and Travel Agent records with basic contact fields. No external profile service.
+Client Relations	Profile Presentation	t_create_manage_adding_guest_preferences_to_profiles	Rule only	VIP and preferences simplified. No duplicate merge or loyalty service.
+Bookings	Look to Book Sales Screen	t_booking_reservations_booking_a_reservation	Workflow	Single property, fixed rate plans and two training packages. No items or shares.
+Bookings	Manage Reservation	c_managing_reservations_managing_reservations	Workflow	Search, dates and editing are partial. No advanced stay segments.
+Bookings	Cancellations	t_managing_reservation_cancellation	Workflow	Reason and cancellation number only. Penalty processing and correspondence absent.
+Bookings	No Shows	t_managing_reservations_reinstating_no_show_reservations	Rule only	Separate tab. Reinstate only if overnight nights remain. Group and day-use exceptions excluded.
+Bookings	Copy reservation	t_managing_reservations_copying_reservations	Unverified	Starts rate search with selected guest and defaults. Payment instructions are not cloned.
+Bookings	Deposit payments	t_managing_reservations_deposit_payments	Workflow	Manual simulated credit and refund. No automatic deposit policy.
+Bookings	Manage Blocks	t_managing_blocks	Workflow	One property, room type and rate. No linked catering or status workflow.
+Bookings	New Block	t_osem_creating_blocks	Workflow	One constant allocation. No package rules, block hierarchy or sales permissions.
+Bookings	Block pickup	t_blocks_managing_room_and_rate_grid	Workflow	Manual named pickup. Full per-night grid unavailable.
+Front Desk	Arrivals	ch_arrivals_and_check_in_intro	Workflow	Fewer search and display options. No batch check-in or automatic upgrades.
+Front Desk	Check In Reservation	t_checking_in_reservations	Workflow	Suggested rooms and payment method, simulated identification, no hardware integrations or per-window authorizations.
+Front Desk	In House	c_in_house	Workflow	Selected actions only. No shares, connected rooms or loyalty processing.
+Front Desk	Departures	t_checking_out_reservations	Workflow	Single settlement path. No open folios, batch settlement or electronic delivery.
+Front Desk	Queue	t_arrivals_in-house_adding_reservation_to_queue	Workflow	Local queue flag only. No timed queue alerts.
+Front Desk	Checked Out	c_departures_ch	Workflow	Includes same-day Checked Out reinstatement when the previous room is vacant and in service.
+Front Desk	Room Assignment	t_managing_reservations_assigning_rooms_to_a_reservation	Workflow	Manual assignment only. No room rotation, connecting rooms or automatic batches.
+Front Desk	Available Room Search	t_front_desk_available_room_search	Workflow	Date, nights, floor, room type and single status. No feature combinations, holds or rotation.
+Front Desk	Guest Messages	t_managing_reservations_messages	Workflow	Add and mark delivered. No delivery interface.
+Front Desk	Wake Up Calls	t_arrivals_in-house_setting_guest_wake_up_calls	Workflow	One simulated request per stay. No telephone integration.
+Front Desk	Reverse Check In	t_arrivals_and_in-house_reversing_check_in	Rule only	Same-day single guest without posted charges. Sharing guests excluded.
+Front Desk	Check Out Early	t_checking_out_guests_early	Rule only	No penalty and billing path only. No scheduling.
+Front Desk	Move room	t_arrivals_in-house_moving_an_in_house_reservation	Rule only	Same category only, no scheduled moves or upgrade flow.
+Front Desk	Registration card	t_printing_registration_cards	Unverified	Local sample template. Physical output and electronic signature unverified.
+Inventory	Property Availability	t_availability_viewing_room_availabillity	Opened	Seven-night view paired with House Status (Shift+F3). No forecast or overbooking controls.
+Inventory	Housekeeping Board	t_housekeeping_using_the_housekeeping_board	Workflow	Individual and bulk status updates (Clean, Inspected, Dirty). No attendant sheets or discrepancies.
+Inventory	Floor Plan	t_getting_started_viewing_floor_plans	Workflow	Schematic room grid only. No property drawings.
+Inventory	Out of Order	t_housekeeping_out_of_order	Workflow	Stores reason and optional expected return date. No maintenance work orders.
+Financials	Billing	c_manage_billing_manage_billing	Workflow	Eight windows, individual charge transfers and partial payments. No cashier shifts or live payment services.
+Financials	Folio History	t_advance_billing_viewing_folio_histories	Opened	Only checked-out stays. No historical invoice archive or corrections.
+Financials	Transaction Research	t_manage_billing_researching_transactions	Opened	Simple journal. No accounting or tax-code filters.
+Financials	Manage End of Day	t_endofday_running_end_of_day	Workflow	One transaction with simplified posting and no-show rules. No cashier closure or income audit.
+Channel	Channel Inventory	t_managing_channel_inventory_	Workflow	Week grid, two fictional channels. No distribution or synchronization.
+Channel	Channel Sell Limits	t_managing_channel_sell_limits	Workflow	Weekday and date-range caps. Simplified menu route and no channel mapping service.
+Miscellaneous	Changes Log	t_logs_viewing_changes_log_details	Opened	Local action list. No user or role audit, archive or export.
+Miscellaneous	Quick Launch	c_getting_started_quick_launch	Workflow	Additional training shortcut. This menu placement is unverified.
+Reports	Run Reports	t_generating_run_reports	Workflow	Eight fixed table views. No scheduling, delivery, template management or printer verification.
+Bookings	Routing Instructions	t_manage_reservation_routing_instructions	Workflow	Window 1 to 2–8, profile payees (incl. Company/Agent), weekday and date filters, amount or percentage limits. No cross-room, comp or covers routing.
+Bookings	Reservation Alerts	t_managing_reservation_alerts	Workflow	Check-In, Check-Out and Reservation alerts surfaced automatically on Check In and Billing. No global alert rules.
+Front Desk	Traces	t_managing_reservations_adding_traces_to_reservations	Workflow	Add and resolve departmental traces per reservation with target due date.
+Front Desk	Traces Workspace	t_managing_all_reservation_and_block_traces	Workflow	Property-wide trace list filtered by department and open/resolved status. No block traces yet.
+Front Desk	Reinstate Checked Out	t_departures_reinstating_checked_out_reservations	Workflow	Same-day departures only when previous room is vacant and in service.
+Financials	Billing Adjustments	t_admin_financial_cashiering_creating_adjustment_reason_codes	Workflow	Five preset adjustment/rebate reason codes capped at open window balance. No supervisor PIN approval.

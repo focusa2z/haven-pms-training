@@ -1,0 +1,34 @@
+<!doctype html>
+<!--
+  Haven PMS Training Edition 0.3.0 — Application Shell (src/index.html)
+  Hosted offline inside WebView2 via virtual origin https://haven.example.
+  Strict Content-Security-Policy blocks external requests, plugins, and form posts.
+  Script load order matters: engine → visual → workspace → inventory → app.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Haven PMS • Training Edition</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="engine.js" defer></script>
+    <script src="visual.js" defer></script>
+    <script src="workspace.js" defer></script>
+    <script src="inventory.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <!-- Top navigation bar & dropdown menus -->
+    <header id="top"></header>
+    <!-- Hero header + active workspace panel -->
+    <main id="main"></main>
+    <!-- Single reusable modal dialog for forms, folios, and wizards -->
+    <dialog id="modal"></dialog>
+    <!-- Non-blocking confirmation toast -->
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
